@@ -5,6 +5,16 @@ Changes
 13.5.0
 ======
 
+* Transparent sources written as JPEG now get a white background by default:
+  ``THUMBNAIL_FLATTEN`` defaults to ``True``. Set it to ``False``, or pass
+  ``flatten=False`` for one thumbnail, to keep the color stored under the
+  transparent pixels, usually black. The convert engine now only adds
+  ``-flatten`` for JPEG like the other engines, so its PNG, GIF and WEBP
+  thumbnails keep their transparency again even with the setting on. Nothing
+  is regenerated: the setting is not part of the thumbnail name, so thumbnails
+  made before the upgrade keep their background until
+  ``manage.py thumbnail clear_delete_all``
+  (`#858 <https://github.com/mariocesar/sorl-thumbnail/issues/858>`__)
 * Dropped support for Python 3.10; sorl-thumbnail now needs Python 3.11 or
   later. Python 3.10 reached its end of life in October 2026, and Pillow
   13.0.0, which fixes 43 security advisories, needs Python 3.11. Pillow
