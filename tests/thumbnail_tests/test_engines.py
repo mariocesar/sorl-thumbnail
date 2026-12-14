@@ -471,6 +471,30 @@ class SimpleTestCase(BaseTestCase):
                     self.assertEqual(img.getpixel((25, 2)), (0, 0, 0))
 
     @unittest.skipUnless('pil_engine' in settings.THUMBNAIL_ENGINE
+                         or 'wand_engine' in settings.THUMBNAIL_ENGINE
+                         or 'convert_engine' in settings.THUMBNAIL_ENGINE
+                         or 'vips_engine' in settings.THUMBNAIL_ENGINE,
+                         'only the PIL, wand, convert and vips engines honour THUMBNAIL_FLATTEN')
+    def test_flatten_is_the_default_and_png_keeps_transparency(self):
+        rgba = Image.new('RGBA', (50, 50), (0, 0, 0, 0))
+        rgba.save(os.path.join(settings.MEDIA_ROOT, 'rgba_default.png'))
+        # No override: flattening is on by default, so JPEG gets white
+        th = self.BACKEND.get_thumbnail('rgba_default.png', '50x50', format='JPEG')
+        img = Image.open(th.storage.path(th.name)).convert('RGB')
+        self.assertEqual(img.getpixel((25, 25)), (255, 255, 255))
+        # Formats with alpha keep their transparency, convert included
+        th = self.BACKEND.get_thumbnail('rgba_default.png', '50x50', format='PNG')
+        img = Image.open(th.storage.path(th.name)).convert('RGBA')
+        self.assertEqual(img.getpixel((25, 25))[3], 0)
+        # Turning the setting off keeps the stored color
+        with override_settings(THUMBNAIL_FLATTEN=False):
+            th = self.BACKEND.get_thumbnail(
+                'rgba_default.png', '40x40', format='JPEG'
+            )
+            img = Image.open(th.storage.path(th.name)).convert('RGB')
+            self.assertEqual(img.getpixel((20, 20)), (0, 0, 0))
+
+    @unittest.skipUnless('pil_engine' in settings.THUMBNAIL_ENGINE
                          or 'convert_engine' in settings.THUMBNAIL_ENGINE
                          or 'vips_engine' in settings.THUMBNAIL_ENGINE,
                          'only the PIL, convert and vips engines pad and flatten')
