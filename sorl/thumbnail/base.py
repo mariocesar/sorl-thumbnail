@@ -205,7 +205,9 @@ class ThumbnailBackend:
                         crop[i] = "%spx" % int(int(s.group(1)) * resolution)
                 resolution_options['crop'] = " ".join(crop)
 
-            image = default.engine.create(source_image, resolution_geometry, options)
+            image = default.engine.create(
+                source_image, resolution_geometry, resolution_options
+            )
             thumbnail_name = '%(file_name)s%(suffix)s%(file_ext)s' % {
                 'file_name': file_name,
                 'suffix': '@%sx' % resolution,

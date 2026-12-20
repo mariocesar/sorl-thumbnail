@@ -1,6 +1,9 @@
 import os
+import unittest
+from unittest import mock
 
 from sorl.thumbnail import get_thumbnail
+from sorl.thumbnail.base import ThumbnailBackend
 from sorl.thumbnail.conf import settings
 from sorl.thumbnail.engines.pil_engine import Engine as PILEngine
 from sorl.thumbnail.images import ImageFile
@@ -50,3 +53,31 @@ class AlternativeResolutionsTest(BaseStorageTestCase):
         with open(path) as fp:
             engine = PILEngine()
             self.assertEqual(engine.get_image_size(engine.get_image(ImageFile(file_=fp))), (75, 75))
+
+
+class AlternativeResolutionCropTest(unittest.TestCase):
+    def test_pixel_crop_is_scaled_for_alternative_resolution(self):
+        settings.THUMBNAIL_ALTERNATIVE_RESOLUTIONS = [2]
+        self.addCleanup(
+            setattr, settings, "THUMBNAIL_ALTERNATIVE_RESOLUTIONS", []
+        )
+        engine = mock.Mock()
+        engine.get_image_ratio.return_value = 2.0
+        engine.create.return_value = object()
+        engine.get_image_size.return_value = (200, 100)
+
+        with (
+            mock.patch("sorl.thumbnail.base.default") as default,
+            mock.patch("sorl.thumbnail.base.ImageFile"),
+        ):
+            default.engine = engine
+            ThumbnailBackend()._create_alternative_resolutions(
+                object(),
+                "100x50",
+                {"crop": "10px 20px", "format": "JPEG", "quality": 80},
+                "thumb.jpg",
+            )
+
+        geometry, options = engine.create.call_args.args[1:]
+        self.assertEqual(geometry, (200, 100))
+        self.assertEqual(options["crop"], "20px 40px")
