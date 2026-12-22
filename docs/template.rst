@@ -285,11 +285,9 @@ This controls the write format and thumbnail extension. Supported formats are
 ``'JPEG'``, ``'PNG'``, ``'GIF'``, ``'WEBP'`` and ``'AVIF'``. Default value is
 ``'JPEG'``.
 
-JPEG has no transparency, so a transparent source written as JPEG shows the
-color stored under its transparent pixels, which is usually black. Set
-``THUMBNAIL_FLATTEN`` to get a white background instead, or write PNG with
-``format='PNG'`` or ``THUMBNAIL_PRESERVE_FORMAT``, or flatten the image before
-uploading it.
+JPEG has no transparency, so a transparent source written as JPEG gets a
+white background by default; see ``THUMBNAIL_FLATTEN``. Write PNG with
+``format='PNG'`` or ``THUMBNAIL_PRESERVE_FORMAT`` to keep the transparency.
 
 ``colorspace``
 ^^^^^^^^^^^^^^
