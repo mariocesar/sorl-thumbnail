@@ -143,6 +143,14 @@ class SimpleTestCase(BaseTestCase):
         image = self.ENGINE.get_image(BytesIO(data.getvalue()))
         self.assertEqual((image.width, image.height), (1000, 1000))
 
+    def test_shrink_on_load_size(self):
+        # The vips engine decodes this at 1/4, 202x151, and sizing from that gives 100x74
+        name = os.path.join(settings.MEDIA_ROOT, 'photo.jpg')
+        Image.effect_noise((808, 603), 64).convert('RGB').save(name)
+        th = self.BACKEND.get_thumbnail('photo.jpg', '100x100')
+        self.assertEqual((th.x, th.y), (100, 75))
+        self.assertEqual(Image.open(th.storage.path(th.name)).size, (100, 75))
+
     @unittest.skipIf(
         'vips_engine' not in settings.THUMBNAIL_ENGINE,
         'the other engines accept color names',
@@ -1285,6 +1293,21 @@ class ImageValidationTestCase(unittest.TestCase):
     def test_vips_truncated_validation(self):
         with open(os.path.join(settings.DATA_ROOT, 'broken.jpeg'), 'rb') as broken_jpeg:
             self.assertFalse(default.engine.is_valid_image(broken_jpeg.read()))
+
+    @unittest.skipIf(
+        'vips_engine' not in settings.THUMBNAIL_ENGINE,
+        'only the vips engine shrinks a JPEG while decoding it',
+    )
+    def test_vips_truncated_shrink_on_load(self):
+        import pyvips
+
+        buffer = BytesIO()
+        Image.effect_noise((400, 300), 64).convert('RGB').save(buffer, 'JPEG')
+        half = buffer.getvalue()[:len(buffer.getvalue()) // 2]
+        image = default.engine.get_image(BytesIO(half))
+        with self.assertRaises(pyvips.Error):
+            image = default.engine.create(image, (100, 75), ThumbnailBackend.default_options)
+            default.engine._get_raw_data(image, 'JPEG', 95)
 
     @unittest.skipIf(
         'pil_engine' not in settings.THUMBNAIL_ENGINE

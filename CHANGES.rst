@@ -16,6 +16,12 @@ Unreleased
 * Animated GIFs no longer jump with ``crop='smart'`` or ``remove_border=True``
   in the vips engine, or lose height when a crop enlarges them. Delete old
   thumbnails with ``manage.py thumbnail clear_delete_all`` to regenerate them
+* The vips engine makes small thumbnails of large JPEG photos about a third
+  faster, with a quarter of the memory. It needs libvips 8.16, and doesn't
+  apply with ``cropbox``, ``remove_border`` or
+  ``THUMBNAIL_ALTERNATIVE_RESOLUTIONS``. Thanks to John Cupitt, the author of
+  libvips, for the suggestion
+  (`#833 <https://github.com/mariocesar/sorl-thumbnail/issues/833>`__)
 
 13.5.0
 ======

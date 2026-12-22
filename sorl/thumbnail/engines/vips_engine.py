@@ -5,7 +5,7 @@ import pyvips
 from sorl.thumbnail.base import EXTENSIONS
 from sorl.thumbnail.conf import settings
 from sorl.thumbnail.engines.base import EngineBase
-from sorl.thumbnail.helpers import EngineError
+from sorl.thumbnail.helpers import EngineError, toint
 from sorl.thumbnail.parsers import parse_color
 
 # Pillow raises DecompressionBombError above this
@@ -42,12 +42,37 @@ class Engine(EngineBase):
         An animated source written as GIF keeps every frame,
         other formats take the first frame
         """
+        image = self._shrink_on_load(image, geometry, options)
         height = image.get_page_height()
         if options['format'] != 'GIF' or height == image.height:
             image = image.crop(0, 0, image.width, height).copy()
             # Without it a still resized to twice the height is not read as two frames
             image.remove('page-height')
         return super().create(image, geometry, options)
+
+    def _shrink_on_load(self, image, geometry, options):
+        """
+        Decode a JPEG at 1/2, 1/4 or 1/8 of its size for a small thumbnail, unless a step
+        before scale() needs every pixel or the alternative resolutions share one decode
+        """
+        if (not image.get_typeof('jpeg-data')
+                or options['cropbox'] or options.get('remove_border')
+                or settings.THUMBNAIL_ALTERNATIVE_RESOLUTIONS):
+            return image
+        width, height = self.get_image_size(image)
+        if self.flip_dimensions(image, options=options):
+            width, height = height, width
+        factor = self._calculate_scaling_factor(width, height, geometry, options)
+        # Leave twice the thumbnail size to resize from, the decoder's own shrink is rough
+        shrink = next((n for n in (8, 4, 2) if factor * n <= 0.5), 1)
+        if shrink == 1:
+            return image
+        shrunk = pyvips.Image.new_from_buffer(
+            image.get('jpeg-data'), '', fail_on='truncated', shrink=shrink)
+        # Sized from the original here, scale() can be 1px off when it starts from the shrunk one
+        return shrunk.thumbnail_image(
+            toint(width * factor), height=toint(height * factor), size='force',
+            no_rotate=not options.get('orientation', settings.THUMBNAIL_ORIENTATION))
 
     def get_image(self, source):
         data = source.read()
@@ -62,6 +87,11 @@ class Engine(EngineBase):
         if animated and pixels * image.get_n_pages() <= MAX_PIXELS:
             # Every frame stacked top to bottom, see each_frame()
             image = pyvips.Image.new_from_buffer(data, '', fail_on='truncated', n=-1)
+        # libvips 8.15 doesn't notice a truncated JPEG when it shrinks it
+        if image.get('vips-loader') == 'jpegload_buffer' and pyvips.at_least_libvips(8, 16):
+            # For _shrink_on_load(), in the metadata because a pyvips image takes no attributes
+            image = image.copy()
+            image.set_type(pyvips.GValue.blob_type, 'jpeg-data', data)
         return image
 
     def get_image_size(self, image):
