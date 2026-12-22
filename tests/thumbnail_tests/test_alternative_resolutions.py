@@ -1,9 +1,9 @@
 import os
 import unittest
-from unittest import mock
+
+from PIL import Image
 
 from sorl.thumbnail import get_thumbnail
-from sorl.thumbnail.base import ThumbnailBackend
 from sorl.thumbnail.conf import settings
 from sorl.thumbnail.engines.pil_engine import Engine as PILEngine
 from sorl.thumbnail.images import ImageFile
@@ -54,30 +54,20 @@ class AlternativeResolutionsTest(BaseStorageTestCase):
             engine = PILEngine()
             self.assertEqual(engine.get_image_size(engine.get_image(ImageFile(file_=fp))), (75, 75))
 
+    @unittest.skipIf(
+        'pil_engine' not in settings.THUMBNAIL_ENGINE
+        and 'vips_engine' not in settings.THUMBNAIL_ENGINE,
+        'the other engines change the source image while making the first thumbnail',
+    )
+    def test_pixel_crop(self):
+        # only rows 100 to 200 are white, the part both sizes should show
+        source = Image.new('L', (100, 400))
+        source.paste(255, (0, 100, 100, 200))
+        source.save(os.path.join(settings.MEDIA_ROOT, 'pixel_crop.png'))
 
-class AlternativeResolutionCropTest(unittest.TestCase):
-    def test_pixel_crop_is_scaled_for_alternative_resolution(self):
-        settings.THUMBNAIL_ALTERNATIVE_RESOLUTIONS = [2]
-        self.addCleanup(
-            setattr, settings, "THUMBNAIL_ALTERNATIVE_RESOLUTIONS", []
-        )
-        engine = mock.Mock()
-        engine.get_image_ratio.return_value = 2.0
-        engine.create.return_value = object()
-        engine.get_image_size.return_value = (200, 100)
+        th = get_thumbnail('pixel_crop.png', '50x50', crop='0px 50px', format='PNG')
 
-        with (
-            mock.patch("sorl.thumbnail.base.default") as default,
-            mock.patch("sorl.thumbnail.base.ImageFile"),
-        ):
-            default.engine = engine
-            ThumbnailBackend()._create_alternative_resolutions(
-                object(),
-                "100x50",
-                {"crop": "10px 20px", "format": "JPEG", "quality": 80},
-                "thumb.jpg",
-            )
-
-        geometry, options = engine.create.call_args.args[1:]
-        self.assertEqual(geometry, (200, 100))
-        self.assertEqual(options["crop"], "20px 40px")
+        path = os.path.join(settings.MEDIA_ROOT, th.name.replace('.png', '@2x.png'))
+        with Image.open(path) as im:
+            self.assertEqual(im.size, (100, 100))
+            self.assertEqual(im.convert('L').getextrema(), (255, 255))
