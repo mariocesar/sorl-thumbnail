@@ -2,6 +2,15 @@
 Changes
 =======
 
+Unreleased
+==========
+
+* With ``THUMBNAIL_ALTERNATIVE_RESOLUTIONS``, a crop in pixels like
+  ``crop='0px 50px'`` now shows the same part of the image in the ``@2x`` file
+  as in the normal thumbnail, in the PIL and vips engines. Delete old
+  thumbnails with ``manage.py thumbnail clear_delete_all`` to regenerate them
+  (`#864 <https://github.com/mariocesar/sorl-thumbnail/pull/864>`__)
+
 13.5.0
 ======
 
