@@ -10,6 +10,12 @@ Unreleased
   as in the normal thumbnail, in the PIL and vips engines. Delete old
   thumbnails with ``manage.py thumbnail clear_delete_all`` to regenerate them
   (`#864 <https://github.com/mariocesar/sorl-thumbnail/pull/864>`__)
+* A small animated GIF can no longer fill the disk with the vips engine. Its
+  179 million pixel limit now counts every frame, and a GIF above it becomes a
+  still image. Upgrade if you accept uploads with this engine
+* Animated GIFs no longer jump with ``crop='smart'`` or ``remove_border=True``
+  in the vips engine, or lose height when a crop enlarges them. Delete old
+  thumbnails with ``manage.py thumbnail clear_delete_all`` to regenerate them
 
 13.5.0
 ======

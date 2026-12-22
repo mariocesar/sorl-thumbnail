@@ -133,6 +133,18 @@ class SimpleTestCase(BaseTestCase):
 
     @unittest.skipIf(
         'vips_engine' not in settings.THUMBNAIL_ENGINE,
+        'the PIL engine reads one frame at a time',
+    )
+    def test_pixel_limit_counts_every_frame(self):
+        # 200 frames of a million pixels each, only the first one is read
+        frames = [Image.new('P', (1000, 1000), color=n % 2) for n in range(200)]
+        data = BytesIO()
+        frames[0].save(data, 'GIF', save_all=True, append_images=frames[1:])
+        image = self.ENGINE.get_image(BytesIO(data.getvalue()))
+        self.assertEqual((image.width, image.height), (1000, 1000))
+
+    @unittest.skipIf(
+        'vips_engine' not in settings.THUMBNAIL_ENGINE,
         'the other engines accept color names',
     )
     def test_padding_color_name(self):
@@ -639,6 +651,68 @@ class SimpleTestCase(BaseTestCase):
         self.assertEqual((th.x, th.y), (1000, 884))
         self.assertEqual(img.size, (1000, 884))
         self.assertEqual(getattr(img, 'n_frames', 1), 1)
+
+    @unittest.skipIf(
+        'pil_engine' not in settings.THUMBNAIL_ENGINE
+        and 'vips_engine' not in settings.THUMBNAIL_ENGINE,
+        'only the PIL and vips engines keep every frame of an animated GIF',
+    )
+    def test_animated_gif_crop_enlarged(self):
+        frames = [Image.new('RGB', (200, 100), color) for color in ('red', 'blue')]
+        frames[0].save(os.path.join(settings.MEDIA_ROOT, 'enlarged.gif'), save_all=True,
+                       append_images=frames[1:])
+
+        for format_, n_frames in (('GIF', 2), ('JPEG', 1)):
+            th = self.BACKEND.get_thumbnail('enlarged.gif', '400x200', crop='center',
+                                            format=format_)
+            img = Image.open(th.storage.path(th.name))
+            self.assertEqual((th.x, th.y), (400, 200))
+            self.assertEqual(img.size, (400, 200))
+            self.assertEqual(getattr(img, 'n_frames', 1), n_frames)
+
+    @unittest.skipIf(
+        'vips_engine' not in settings.THUMBNAIL_ENGINE,
+        'the PIL engine picks a window for each frame',
+    )
+    def test_animated_gif_smart_crop(self):
+        # A red bar that stays in place, and noise moving from the left to the right
+        noise = Image.effect_noise((60, 60), 100).convert('RGB')
+        frames = []
+        for x in (0, 140):
+            frame = Image.new('RGB', (200, 100), 'white')
+            frame.paste('red', (80, 0, 90, 100))
+            frame.paste(noise, (x, 20))
+            frames.append(frame)
+        frames[0].save(os.path.join(settings.MEDIA_ROOT, 'smart.gif'), save_all=True,
+                       append_images=frames[1:])
+
+        th = self.BACKEND.get_thumbnail('smart.gif', '100x100', crop='smart', format='GIF')
+        bars = []
+        for frame in ImageSequence.Iterator(Image.open(th.storage.path(th.name))):
+            row = [frame.convert('RGB').getpixel((x, 5)) for x in range(100)]
+            bars.append([x for x, (red, green, blue) in enumerate(row) if red > 200 > green + 100])
+        self.assertEqual(len(bars), 2)
+        self.assertTrue(bars[0])
+        self.assertEqual(bars[0], bars[1])
+
+    @unittest.skipIf(
+        'vips_engine' not in settings.THUMBNAIL_ENGINE,
+        'the PIL engine trims each frame on its own',
+    )
+    def test_animated_gif_remove_border(self):
+        # A wide and a tall square, together they leave a 10 px border
+        frames = []
+        for box in ((10, 20, 90, 80), (20, 10, 80, 90)):
+            frame = Image.new('RGB', (100, 100), 'white')
+            frame.paste('blue', box)
+            frames.append(frame)
+        frames[0].save(os.path.join(settings.MEDIA_ROOT, 'border.gif'), save_all=True,
+                       append_images=frames[1:])
+
+        th = self.BACKEND.get_thumbnail('border.gif', '80x80', remove_border=True, format='GIF')
+        img = Image.open(th.storage.path(th.name))
+        self.assertEqual((th.x, th.y), (80, 80))
+        self.assertEqual((img.size, img.n_frames), ((80, 80), 2))
 
     def test_image_file_deserialize(self):
         im = ImageFile(Item.objects.get(image='500x500.jpg').image)
