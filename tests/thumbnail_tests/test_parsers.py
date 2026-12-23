@@ -1,7 +1,7 @@
 import unittest
 
 from sorl.thumbnail.helpers import ThumbnailError
-from sorl.thumbnail.parsers import parse_color, parse_crop, parse_geometry
+from sorl.thumbnail.parsers import parse_color, parse_crop, parse_cropbox, parse_geometry
 
 
 class CropParserTestCase(unittest.TestCase):
@@ -33,6 +33,36 @@ class GeometryParserTestCase(unittest.TestCase):
         self.assertEqual(g, (222, None))
         g = parse_geometry('x999')
         self.assertEqual(g, (None, 999))
+
+    def test_zero_geometry(self):
+        for geometry in ('0', '0x100', '100x0', 'x0'):
+            with self.subTest(geometry=geometry):
+                self.assertRaises(ThumbnailError, parse_geometry, geometry, 1.5)
+
+
+class CropboxParserTestCase(unittest.TestCase):
+    def test_cropbox(self):
+        self.assertEqual(parse_cropbox('10,10,200,200'), (10, 10, 200, 200))
+        self.assertEqual(parse_cropbox(' 10, 10, 200, 200 '), (10, 10, 200, 200))
+        self.assertEqual(parse_cropbox((10, 10, 200, 200)), (10, 10, 200, 200))
+        self.assertEqual(parse_cropbox([-10, -10, 200, 200]), (-10, -10, 200, 200))
+
+    def test_bad_cropbox(self):
+        for cropbox in (
+            '10,10,10,200',  # empty width
+            '10,10,200,10',  # empty height, used to divide by zero for the ratio
+            '200,10,10,200',  # inverted
+            '10,200,200,10',
+            '1,2,3',
+            '1,2,3,4,5',
+            'a,b,c,d',
+            '',
+            (10, 10, 5, 200),
+            (1.5, 0, 10, 10),
+            None,
+        ):
+            with self.subTest(cropbox=cropbox):
+                self.assertRaises(ThumbnailError, parse_cropbox, cropbox)
 
 
 class ColorParserTestCase(unittest.TestCase):

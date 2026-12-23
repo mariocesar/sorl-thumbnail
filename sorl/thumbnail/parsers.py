@@ -31,6 +31,10 @@ def parse_geometry(geometry, ratio=None):
         x = int(x)
     if y is not None:
         y = int(y)
+    if x == 0 or y == 0:
+        raise ThumbnailParseError(
+            'Geometry dimensions must be positive: %s' % geometry
+        )
         # calculate x or y proportionally if not set but we need the image ratio
     # for this
     if ratio is not None:
@@ -98,9 +102,41 @@ def parse_cropbox(cropbox):
     Returns x, y, x2, y2 tuple for cropping.
     """
     if isinstance(cropbox, str):
-        return tuple([int(x.strip()) for x in cropbox.split(',')])
+        parts = cropbox.split(',')
     else:
-        return tuple(cropbox)
+        try:
+            parts = list(cropbox)
+        except TypeError:
+            raise ThumbnailParseError(
+                'cropbox must be "x,y,x2,y2", not %r' % (cropbox,)
+            )
+
+    coords = []
+    for part in parts:
+        # bool is an int subclass, and a float coordinate only makes sense
+        # when it is a whole number of pixels
+        if isinstance(part, bool) or (isinstance(part, float) and not part.is_integer()):
+            raise ThumbnailParseError(
+                'cropbox coordinates must be integers, not %r' % (cropbox,)
+            )
+        try:
+            coords.append(int(part.strip()) if isinstance(part, str) else int(part))
+        except (TypeError, ValueError):
+            raise ThumbnailParseError(
+                'cropbox coordinates must be integers, not %r' % (cropbox,)
+            )
+
+    if len(coords) != 4:
+        raise ThumbnailParseError(
+            'cropbox must have four coordinates "x,y,x2,y2", not %r' % (cropbox,)
+        )
+
+    x, y, x2, y2 = coords
+    if x2 <= x or y2 <= y:
+        raise ThumbnailParseError(
+            'cropbox must not be empty or inverted, not %r' % (cropbox,)
+        )
+    return x, y, x2, y2
 
 
 def parse_color(color):
