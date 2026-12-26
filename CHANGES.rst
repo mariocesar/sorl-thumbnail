@@ -2,6 +2,14 @@
 Changes
 =======
 
+Unreleased
+==========
+
+* Animated GIFs no longer jump with ``crop='smart'`` or ``remove_border=True``
+  in the PIL engine either. Delete old thumbnails with
+  ``manage.py thumbnail clear_delete_all`` to regenerate them
+  (`#868 <https://github.com/mariocesar/sorl-thumbnail/issues/868>`__)
+
 13.5.1
 ======
 
