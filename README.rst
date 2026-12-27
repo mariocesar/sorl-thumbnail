@@ -127,6 +127,10 @@ License
 
 BSD 3-Clause, see the `LICENSE file <https://github.com/mariocesar/sorl-thumbnail/blob/main/LICENSE>`_.
 
+Star History
+============
+
+|star-history|
 
 .. |gh-actions| image:: https://github.com/mariocesar/sorl-thumbnail/actions/workflows/test.yml/badge.svg
     :target: https://github.com/mariocesar/sorl-thumbnail/actions/workflows/test.yml
@@ -149,6 +153,9 @@ BSD 3-Clause, see the `LICENSE file <https://github.com/mariocesar/sorl-thumbnai
 .. |precommit| image:: https://results.pre-commit.ci/badge/github/mariocesar/sorl-thumbnail/main.svg
     :target: https://results.pre-commit.ci/latest/github/mariocesar/sorl-thumbnail/main
     :alt: pre-commit.ci status
+.. |star-history| image:: https://api.star-history.com/chart?repos=mariocesar/sorl-thumbnail&type=timeline&releases=&legend=bottom-right
+    :target: https://www.star-history.com/?repos=mariocesar%2Fsorl-thumbnail&type=timeline&releases=&legend=bottom-right
+    :alt: Star History Chart
 
 .. _Pillow: https://pillow.readthedocs.io/
 .. _libvips: https://www.libvips.org/
