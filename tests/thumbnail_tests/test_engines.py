@@ -679,8 +679,9 @@ class SimpleTestCase(BaseTestCase):
             self.assertEqual(getattr(img, 'n_frames', 1), n_frames)
 
     @unittest.skipIf(
-        'vips_engine' not in settings.THUMBNAIL_ENGINE,
-        'the PIL engine picks a window for each frame',
+        'pil_engine' not in settings.THUMBNAIL_ENGINE
+        and 'vips_engine' not in settings.THUMBNAIL_ENGINE,
+        'only the PIL and vips engines keep every frame of an animated GIF',
     )
     def test_animated_gif_smart_crop(self):
         # A red bar that stays in place, and noise moving from the left to the right
@@ -704,8 +705,9 @@ class SimpleTestCase(BaseTestCase):
         self.assertEqual(bars[0], bars[1])
 
     @unittest.skipIf(
-        'vips_engine' not in settings.THUMBNAIL_ENGINE,
-        'the PIL engine trims each frame on its own',
+        'pil_engine' not in settings.THUMBNAIL_ENGINE
+        and 'vips_engine' not in settings.THUMBNAIL_ENGINE,
+        'only the PIL and vips engines keep every frame of an animated GIF',
     )
     def test_animated_gif_remove_border(self):
         # A wide and a tall square, together they leave a 10 px border
@@ -721,6 +723,56 @@ class SimpleTestCase(BaseTestCase):
         img = Image.open(th.storage.path(th.name))
         self.assertEqual((th.x, th.y), (80, 80))
         self.assertEqual((img.size, img.n_frames), ((80, 80), 2))
+        # Trimmed, not scaled: each square touches the edges of the thumbnail
+        blue = []
+        for frame in ImageSequence.Iterator(img):
+            frame = frame.convert('RGB')
+            blue.append([frame.getpixel(xy)[2] > 200 > frame.getpixel(xy)[0]
+                         for xy in ((1, 40), (40, 1))])
+        self.assertEqual(blue, [[True, False], [False, True]])
+
+    @unittest.skipIf(
+        'pil_engine' not in settings.THUMBNAIL_ENGINE
+        and 'vips_engine' not in settings.THUMBNAIL_ENGINE,
+        'only the PIL and vips engines keep every frame of an animated GIF',
+    )
+    def test_animated_gif_remove_border_dithered(self):
+        # Noise changing inside a 20 px border, one border pixel a shade off white
+        frames = []
+        for corner in ((255, 255, 255), (250, 250, 250)):
+            frame = Image.new('RGB', (100, 100), 'white')
+            frame.paste(Image.effect_noise((60, 60), 100).convert('RGB'), (20, 20))
+            frame.putpixel((0, 0), corner)
+            frames.append(frame)
+        frames[0].save(os.path.join(settings.MEDIA_ROOT, 'dithered.gif'), save_all=True,
+                       append_images=frames[1:])
+
+        th = self.BACKEND.get_thumbnail('dithered.gif', '200x200', remove_border=True,
+                                        upscale=False, format='GIF')
+        img = Image.open(th.storage.path(th.name))
+        self.assertEqual((th.x, th.y), (60, 60))
+        self.assertEqual((img.size, img.n_frames), ((60, 60), 2))
+
+    @unittest.skipIf(
+        'pil_engine' not in settings.THUMBNAIL_ENGINE
+        and 'vips_engine' not in settings.THUMBNAIL_ENGINE,
+        'only the PIL and vips engines keep every frame of an animated GIF',
+    )
+    def test_animated_gif_remove_transparent_border(self):
+        # Noise changing inside a transparent 20 px border, white then black under it
+        frames = []
+        for hidden in ((255, 255, 255, 0), (0, 0, 0, 0), (0, 0, 0, 0)):
+            frame = Image.new('RGBA', (100, 100), hidden)
+            frame.paste(Image.effect_noise((60, 60), 100).convert('RGBA'), (20, 20))
+            frames.append(frame)
+        frames[0].save(os.path.join(settings.MEDIA_ROOT, 'transparent_border.gif'),
+                       save_all=True, append_images=frames[1:], disposal=2)
+
+        th = self.BACKEND.get_thumbnail('transparent_border.gif', '200x200', remove_border=True,
+                                        upscale=False, format='GIF')
+        img = Image.open(th.storage.path(th.name))
+        self.assertEqual((th.x, th.y), (60, 60))
+        self.assertEqual((img.size, img.n_frames), ((60, 60), 3))
 
     def test_image_file_deserialize(self):
         im = ImageFile(Item.objects.get(image='500x500.jpg').image)
