@@ -17,7 +17,9 @@ class AdminImageWidget(AdminFileWidget):
 
     def render(self, name, value, attrs=None, **kwargs):
         output = super().render(name, value, attrs, **kwargs)
-        if value and hasattr(value, 'url'):
+        # An upload that failed validation is not in the storage yet: its name could
+        # be missing there, or belong to another image.
+        if value and hasattr(value, 'url') and getattr(value, '_committed', True):
             ext = 'JPEG'
             try:
                 aux_ext = str(value).split('.')
