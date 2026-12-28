@@ -1336,3 +1336,25 @@ class ImageValidationTestCase(unittest.TestCase):
                 geometry = parse_geometry('120x120', ratio)
                 image = default.engine.create(im, geometry, options)
                 default.engine._get_raw_data(image, 'JPEG', 95)
+
+    def test_pil_save_fallback_without_optimize_returns_image_bytes(self):
+        # When saving with optimize=1 raises OSError after writing partial
+        # data, the retry without optimize must return only the retried
+        # bytes, not None and not the partial prefix.
+        image = Image.new('RGB', (10, 10))
+        calls = []
+
+        def flaky_save(fp, **params):
+            calls.append(params)
+            if len(calls) == 1:
+                fp.write(b'partial-optimized-bytes')
+                raise OSError('optimize failed')
+            fp.write(b'full-image-bytes')
+
+        with mock.patch.object(image, 'save', side_effect=flaky_save):
+            raw_data = PILEngine()._get_raw_data(image, 'JPEG', 95)
+
+        self.assertEqual(raw_data, b'full-image-bytes')
+        self.assertEqual(len(calls), 2)
+        self.assertIn('optimize', calls[0])
+        self.assertNotIn('optimize', calls[1])

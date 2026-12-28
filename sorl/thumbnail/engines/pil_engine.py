@@ -299,6 +299,7 @@ class Engine(EngineBase):
         super().write(image, options, thumbnail)
 
     def _get_raw_data(self, image, format_, quality, image_info=None, progressive=False):
+        image_info = image_info or {}
         frames = image if isinstance(image, list) else [image]  # see create()
         image = frames[0]
 
@@ -327,21 +328,21 @@ class Engine(EngineBase):
         if 'icc_profile' in image_info:
             params['icc_profile'] = image_info['icc_profile']
 
-        raw_data = None
-
         if format_ == 'JPEG' and progressive:
             params['progressive'] = True
         try:
             # Do not save unnecessary exif data for smaller thumbnail size
             params.pop('exif', {})
-            image.save(bf, **params)
-        except OSError:
-            # Try without optimization.
-            params.pop('optimize')
-            image.save(bf, **params)
-        else:
-            raw_data = bf.getvalue()
+            try:
+                image.save(bf, **params)
+            except OSError:
+                # Try without optimization. The failed save may already have
+                # written partial data, so start the retry from an empty
+                # buffer instead of appending to it.
+                params.pop('optimize')
+                bf.seek(0)
+                bf.truncate()
+                image.save(bf, **params)
+            return bf.getvalue()
         finally:
             bf.close()
-
-        return raw_data
