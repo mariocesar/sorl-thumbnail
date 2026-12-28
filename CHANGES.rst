@@ -2,6 +2,15 @@
 Changes
 =======
 
+Unreleased
+==========
+
+* With ``THUMBNAIL_ALTERNATIVE_RESOLUTIONS``, convert, wand and pgmagick now
+  make each size from the original image. This fixes squashed crops and
+  blurry high-resolution thumbnails. Run ``manage.py thumbnail clear_delete_all``
+  to remove old thumbnails so they can be regenerated
+  (`#867 <https://github.com/mariocesar/sorl-thumbnail/issues/867>`__)
+
 13.5.1
 ======
 

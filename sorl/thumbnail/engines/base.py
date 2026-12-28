@@ -10,7 +10,7 @@ class EngineBase:
 
     def create(self, image, geometry, options):
         """
-        Processing conductor, returns the thumbnail as an image engine instance
+        Return a thumbnail without modifying the source needed by other resolutions.
         """
         image = self.cropbox(image, geometry, options)
         image = self.orientation(image, geometry, options)
@@ -148,7 +148,11 @@ class EngineBase:
         thumbnail.write(raw_data)
 
     def cleanup(self, image):
-        """Some backends need to manually cleanup after thumbnails are created"""
+        """Release the source once all resolutions have been created."""
+        pass
+
+    def cleanup_thumbnail(self, image):
+        """Release a result of create(), which may still share resources with the source."""
         pass
 
     def get_image_ratio(self, image, options):

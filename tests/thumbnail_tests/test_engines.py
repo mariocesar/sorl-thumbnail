@@ -1022,6 +1022,41 @@ class CropTestCase(BaseTestCase):
         self.assertEqual(th.x, 25)
         self.assertEqual(th.y, 50)
 
+    def test_alternative_resolutions_with_orientation(self):
+        # Each resolution needs the original 200x100 source and its EXIF rotation.
+        with mock.patch.object(settings, 'THUMBNAIL_ALTERNATIVE_RESOLUTIONS', [1.5, 2]):
+            th = self.BACKEND.get_thumbnail('data/aspect_test.jpg', '40', format='PNG',
+                                            crop='center', upscale=False)
+        for suffix, size in [('', (40, 80)), ('@1.5x', (60, 120)), ('@2x', (80, 160))]:
+            with Image.open(th.storage.path(th.name.replace('.png', f'{suffix}.png'))) as image:
+                self.assertEqual(image.size, size)
+
+    def test_create_preserves_source(self):
+        engine = self.ENGINE
+        source = engine.get_image(ImageFile('data/aspect_test.jpg'))
+        self.addCleanup(engine.cleanup, source)
+        options = dict(ThumbnailBackend.default_options, crop='center', progressive=True)
+        self.assertEqual(engine.get_image_size(source), (200, 100))
+        original = options.copy()
+        image = engine.create(source, (50, 50), options)
+        self.addCleanup(engine.cleanup_thumbnail, image)
+        engine.write(image, options, ImageFile('out.jpg'))
+        self.assertEqual(engine.get_image_size(source), (200, 100))
+        self.assertTrue(engine.flip_dimensions(source))
+        self.assertEqual(options, original)
+        if 'convert_engine' in settings.THUMBNAIL_ENGINE:
+            self.assertEqual(source['options'], {})
+            self.assertIsNot(image['read_options'], source['read_options'])
+
+    def test_create_thumbnail_without_image_info(self):
+        source = default.engine.get_image(ImageFile('200x100.jpg'))
+        self.addCleanup(default.engine.cleanup, source)
+        thumbnail = ImageFile('out.jpg')
+        options = ThumbnailBackend.default_options.copy()
+        self.BACKEND._create_thumbnail(source, '50', options, thumbnail)
+        self.assertEqual(thumbnail.size, [50, 25])
+        self.assertNotIn('image_info', options)
+
     def test_orientation_off_applies_to_one_call(self):
         # aspect_test.jpg is stored 200x100 with orientation 6, so it shows as 100x200
         source = os.path.join(DATA_DIR, 'aspect_test.jpg')

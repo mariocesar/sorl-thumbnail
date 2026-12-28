@@ -12,6 +12,9 @@ except ImportError:
 
 
 class Engine(EngineBase):
+    def create(self, image, geometry, options):
+        return super().create(Image(image), geometry, options)
+
     def get_image(self, source):
         blob = Blob()
         blob.update(source.read())

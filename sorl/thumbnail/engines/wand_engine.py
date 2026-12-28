@@ -11,6 +11,19 @@ from sorl.thumbnail.engines.base import EngineBase
 
 
 class Engine(EngineBase):
+    def create(self, image, geometry, options):
+        thumbnail = image.clone()
+        try:
+            return super().create(thumbnail, geometry, options)
+        except BaseException:
+            thumbnail.close()
+            raise
+
+    def cleanup(self, image):
+        image.close()
+
+    cleanup_thumbnail = cleanup
+
     def get_image(self, source):
         return Image(blob=source.read())
 

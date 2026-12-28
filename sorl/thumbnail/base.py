@@ -134,15 +134,11 @@ class ThumbnailBackend:
                         )
                     return thumbnail
 
-            source_image = default.engine.prepare(source_image, options)
-
-            # We might as well set the size since we have the image in memory
-            image_info = default.engine.get_image_info(source_image)
-            options['image_info'] = image_info
-            size = default.engine.get_image_size(source_image)
-            source.set_size(size)
-
             try:
+                source_image = default.engine.prepare(source_image, options)
+                options['image_info'] = default.engine.get_image_info(source_image)
+                source.set_size(default.engine.get_image_size(source_image))
+
                 self._create_thumbnail(source_image, geometry_string, options,
                                        thumbnail)
                 self._create_alternative_resolutions(source_image, geometry_string,
@@ -178,11 +174,18 @@ class ThumbnailBackend:
                      thumbnail.name, geometry_string, options)
         ratio = default.engine.get_image_ratio(source_image, options)
         geometry = parse_geometry(geometry_string, ratio)
+        self._write_thumbnail(source_image, geometry, options, thumbnail)
+
+    def _write_thumbnail(self, source_image, geometry, options, thumbnail):
+        """Create, write and release one resolution while keeping the source open."""
+        if 'image_info' in options:
+            options = dict(options, image_info=options['image_info'].copy())
         image = default.engine.create(source_image, geometry, options)
-        default.engine.write(image, options, thumbnail)
-        # It's much cheaper to set the size here
-        size = default.engine.get_image_size(image)
-        thumbnail.set_size(size)
+        try:
+            default.engine.write(image, options, thumbnail)
+            thumbnail.set_size(default.engine.get_image_size(image))
+        finally:
+            default.engine.cleanup_thumbnail(image)
 
     def _create_alternative_resolutions(self, source_image, geometry_string,
                                         options, name):
@@ -205,18 +208,13 @@ class ThumbnailBackend:
                         crop[i] = "%spx" % int(int(s.group(1)) * resolution)
                 resolution_options['crop'] = " ".join(crop)
 
-            image = default.engine.create(
-                source_image, resolution_geometry, resolution_options
-            )
             thumbnail_name = '%(file_name)s%(suffix)s%(file_ext)s' % {
                 'file_name': file_name,
                 'suffix': '@%sx' % resolution,
                 'file_ext': dot_file_ext
             }
             thumbnail = ImageFile(thumbnail_name, default.storage)
-            default.engine.write(image, resolution_options, thumbnail)
-            size = default.engine.get_image_size(image)
-            thumbnail.set_size(size)
+            self._write_thumbnail(source_image, resolution_geometry, resolution_options, thumbnail)
 
     def _get_thumbnail_filename(self, source, geometry_string, options):
         """

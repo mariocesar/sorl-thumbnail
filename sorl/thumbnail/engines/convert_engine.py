@@ -37,6 +37,12 @@ class Engine(EngineBase):
 
         return image
 
+    def create(self, image, geometry, options):
+        # Share the source file, but build a separate command and size for each output.
+        image = dict(image, options=image['options'].copy(),
+                     read_options=image['read_options'].copy())
+        return super().create(image, geometry, options)
+
     def error(self, image, args, err, message):
         """
         EngineError for a failed tool call, with the call and its stderr unless a rule opts out
