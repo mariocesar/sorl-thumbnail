@@ -281,16 +281,16 @@ class DummyImageFile(BaseImageFile):
 
 class UrlStorage(Storage):
     def normalize_url(self, url, charset="utf-8"):
-        # Convert URL to ASCII before processing
-        url = url.encode(charset, errors="ignore")
-        url = url.decode("ascii", errors="ignore")
         scheme, netloc, path, qs, anchor = urlsplit(url)
 
-        path = quote(path, b"/%")
+        # Percent-encode non-ASCII characters instead of dropping them:
+        # "café.jpg" must fetch "caf%C3%A9.jpg", not "caf.jpg".
+        # "%" is kept so already-encoded values aren't encoded twice.
+        path = quote(path, "/%", encoding=charset)
         # Only escape characters not allowed in a query (RFC 3986). Escaping
         # "+" and "/" breaks signed URLs, whose signatures often contain them.
-        # "%" is kept so already-encoded values aren't encoded twice.
-        qs = quote(qs, b"!$&'()*+,;=:@/?~%")
+        qs = quote(qs, "!$&'()*+,;=:@/?~%", encoding=charset)
+        anchor = quote(anchor, "!$&'()*+,;=:@/?~%", encoding=charset)
 
         return urlunsplit((scheme, netloc, path, qs, anchor))
 

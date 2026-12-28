@@ -51,7 +51,15 @@ class UrlStorageTestCase(unittest.TestCase):
         storage = get_module_class('sorl.thumbnail.images.UrlStorage')()
         self.assertEqual(
             storage.normalize_url('El jovencito emponzoñado de whisky, qué figura exhibe'),
-            'El%20jovencito%20emponzoado%20de%20whisky%2C%20qu%20figura%20exhibe'
+            'El%20jovencito%20emponzo%C3%B1ado%20de%20whisky%2C%20'
+            'qu%C3%A9%20figura%20exhibe'
+        )
+
+    def test_encode_utf8_url_path_and_query(self):
+        storage = get_module_class('sorl.thumbnail.images.UrlStorage')()
+        self.assertEqual(
+            storage.normalize_url('https://example.com/café niño.jpg?nombre=José'),
+            'https://example.com/caf%C3%A9%20ni%C3%B1o.jpg?nombre=Jos%C3%A9'
         )
 
     def test_query_keeps_signature_characters(self):
