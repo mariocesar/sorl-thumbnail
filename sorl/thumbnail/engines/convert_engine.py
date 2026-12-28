@@ -71,7 +71,10 @@ class Engine(EngineBase):
             if v is not None:
                 args.append('%s' % v)
 
-        if settings.THUMBNAIL_FLATTEN and options.get('flatten') not in ('off', False):
+        if (options['format'] == 'JPEG' and settings.THUMBNAIL_FLATTEN
+                and options.get('flatten') not in ('off', False)):
+            # Composite onto a background before JPEG drops the alpha channel;
+            # other formats keep their transparency, like the other engines
             args.append('-flatten')
 
         suffix = '.%s' % EXTENSIONS[options['format']]

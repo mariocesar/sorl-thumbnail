@@ -264,18 +264,17 @@ vips engine.
 ``THUMBNAIL_FLATTEN``
 =====================
 
-- Default: ``False``
+- Default: ``True``
 
-When ``True`` a transparent source written as JPEG gets a solid background
-instead of the color stored under its transparent pixels, which is usually
-black. The background is white, or the padding color when the thumbnail is
-padded.
+A transparent source written as JPEG gets a solid background instead of the
+color stored under its transparent pixels, which is usually black. The
+background is white, or the padding color when the thumbnail is padded.
 
-The PIL, wand and vips engines only flatten thumbnails written as JPEG. The
-convert engine adds ``-flatten`` to the convert command whatever the format, so
-PNG, GIF and WEBP thumbnails lose their transparency too. Every other engine
-ignores this setting. Pass ``flatten=False`` or ``flatten="off"`` as a
-thumbnail option to turn it off for one thumbnail.
+Every engine that honours this setting only flattens thumbnails written as
+JPEG, so PNG, GIF and WEBP thumbnails keep their transparency. Every other
+engine ignores this setting. Set it to ``False`` to keep the stored color, or
+pass ``flatten=False`` or ``flatten="off"`` as a thumbnail option to turn it
+off for one thumbnail.
 
 
 ``THUMBNAIL_STORAGE``

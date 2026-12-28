@@ -53,14 +53,15 @@ A transparent image has a black background
 ==========================================
 
 The thumbnail is a JPEG, the default format, and JPEG has no transparency.
-What shows is the color stored under the transparent pixels, usually black.
-Either keep the transparency::
+Transparent sources get a white background by default, unless
+``THUMBNAIL_FLATTEN = False`` or ``flatten=False`` is set, in which case what
+shows is the color stored under the transparent pixels, usually black.
+To keep the transparency::
 
     {% thumbnail item.image "100x100" format="PNG" as im %}
 
-or ``THUMBNAIL_PRESERVE_FORMAT = True`` to write PNG sources as PNG, or set
-``THUMBNAIL_FLATTEN = True`` for a white background behind JPEG thumbnails.
-Thumbnails made before the change keep the black background until you
+or set ``THUMBNAIL_PRESERVE_FORMAT = True`` to write PNG sources as PNG.
+Thumbnails made before a change keep their old background until you
 delete them with ``manage.py thumbnail clear_delete_all``.
 
 I changed a setting and the old thumbnails look the same

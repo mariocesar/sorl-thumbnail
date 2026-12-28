@@ -117,7 +117,7 @@ THUMBNAIL_FILTER_WIDTH = 500
 
 # Should we flatten images by default (fixes a lot of transparency issues with
 # imagemagick)
-THUMBNAIL_FLATTEN = False
+THUMBNAIL_FLATTEN = True
 
 # Whenever we will check an existing thumbnail exists and avoid to overwrite or not.
 # Set this to true if you have an slow .exists() implementation on your storage backend of choice.
